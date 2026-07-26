@@ -1,0 +1,15 @@
+# Dockerfile.build - 运行时镜像：直接运行预编译的二进制
+# 依赖 init 服务预先编译好的二进制文件 (共享卷 app-source)
+
+FROM alpine:3.20
+
+RUN apk add --no-cache ca-certificates tzdata
+
+WORKDIR /app
+
+# 从共享卷复制预编译的二进制文件
+COPY --from=myoctopus-init /app/myoctopus /app/myoctopus
+
+EXPOSE 8080
+
+ENTRYPOINT ["/app/myoctopus"]

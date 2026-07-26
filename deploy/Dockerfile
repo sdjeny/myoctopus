@@ -1,0 +1,53 @@
+# 单文件多阶段 Dockerfile - 支持缓存构建
+# 使用 BuildKit: DOCKER_BUILDKIT=1 docker build -t myoctopus .
+
+# ===========================================
+# Stage 1: Builder - 克隆、编译（带缓存）
+# ===========================================
+FROM golang:1.23-alpine AS builder
+
+# 安装 git、make、gcc
+RUN apk add --no-cache git make gcc musl-dev
+
+WORKDIR /app
+
+# 环境变量（构建时可通过 --build-arg 覆盖）
+ARG GIT_REPO=https://github.com/sdjeny/myoctopus.git
+ARG GIT_BRANCH=main
+ARG GO_MOD_PATH=.
+
+# 克隆仓库 - 使用 BuildKit 缓存 git 仓库
+RUN --mount=type=cache,target=/root/.cache/git \
+    git clone --depth 1 --branch ${GIT_BRANCH} ${GIT_REPO} /tmp/repo && \
+    cp -r /tmp/repo/. /app/ && \
+    rm -rf /tmp/repo
+
+# Go 模块缓存
+ENV GOMODCACHE=/go/pkg/mod
+ENV GOCACHE=/root/.cache/go-build
+
+# 下载依赖 - 缓存 go mod download
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go mod download
+
+# 编译 - 缓存构建产物
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /app/myoctopus ${GO_MOD_PATH}
+
+# ===========================================
+# Stage 2: Runner - 极简运行时镜像
+# ===========================================
+FROM alpine:3.20 AS runner
+
+RUN apk add --no-cache ca-certificates tzdata
+
+WORKDIR /app
+
+# 从 builder 复制二进制
+COPY --from=builder /app/myoctopus /app/myoctopus
+
+EXPOSE 8080
+
+ENTRYPOINT ["/app/myoctopus"]
