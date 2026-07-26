@@ -88,4 +88,4 @@ COPY --from=builder /app/myoctopus /app/myoctopus
 
 EXPOSE 8080
 
-ENTRYPOINT ["/app/myoctopus"]
+ENTRYPOINT ["/app/myoctopus", "start"]
