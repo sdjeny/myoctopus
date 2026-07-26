@@ -53,7 +53,7 @@ ENV GOMODCACHE=/go/pkg/mod
 ENV GOCACHE=/root/.cache/go-build
 # 配置 Go 模块国内代理（加速 go mod download）
 ENV GOPROXY=https://goproxy.cn,direct
-# 限制编译并行度，降低内存消耗（1-2GB ARM 设备必需）
+# 限制编译并行度，降低内存消耗（低内存设备必需）
 ENV GOMAXPROCS=1
 ENV GOFLAGS="-p=1 -trimpath"
 

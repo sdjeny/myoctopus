@@ -18,6 +18,8 @@ services:
       - "8080:8080"
     networks:
       - myoctopus-net
+    mem_limit: 1g
+    memswap_limit: 1g
 
 networks:
   myoctopus-net:
