@@ -4,7 +4,7 @@
 # ===========================================
 # Stage 1: Builder - 克隆、编译（带缓存）
 # ===========================================
-FROM docker.1ms.run/golang:1.23-alpine AS builder
+FROM docker.1ms.run/golang:1.26-alpine AS builder
 
 # 配置国内 apk 源（阿里云镜像，解决国内拉取慢/超时问题）
 RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories
@@ -12,9 +12,15 @@ RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories
 # 安装 git、make、gcc
 RUN apk add --no-cache git make gcc musl-dev
 
+# 克隆 axonhub 到 /axonhub（go.mod replace 指令依赖 ../axonhub/llm）
+ARG AXONHUB_REPO=https://github.com/looplj/axonhub.git
+ARG AXONHUB_BRANCH=main
+RUN --mount=type=cache,target=/root/.cache/git \
+    git clone --depth 1 --branch ${AXONHUB_BRANCH} ${AXONHUB_REPO} /axonhub
+
 WORKDIR /app
 
-# 环境变量（构建时可通过 --build-arg 覆盖）
+# 克隆主项目
 ARG GIT_REPO=https://github.com/sdjeny/myoctopus.git
 ARG GIT_BRANCH=main
 ARG GO_MOD_PATH=.

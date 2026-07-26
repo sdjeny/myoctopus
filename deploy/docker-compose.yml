@@ -9,6 +9,8 @@ services:
         GIT_REPO: https://github.com/sdjeny/myoctopus.git
         GIT_BRANCH: main
         GO_MOD_PATH: .
+        AXONHUB_REPO: https://github.com/looplj/axonhub.git
+        AXONHUB_BRANCH: main
     image: myoctopus:latest
     container_name: myoctopus
     restart: unless-stopped
