@@ -12,11 +12,17 @@ RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories
 # 安装 git、make、gcc
 RUN apk add --no-cache git make gcc musl-dev
 
-# 克隆 axonhub 到 /axonhub（go.mod replace 指令依赖 ../axonhub/llm）
+# 配置 git 跳过 SSL 验证（国内网络对 GitHub HTTPS 不稳定）
+RUN git config --global http.sslVerify false
+
+# 克隆 axonhub 到 /axonhub（go.mod replace 指令依赖 ../axonhub/llm，带重试）
 ARG AXONHUB_REPO=https://github.com/looplj/axonhub.git
 ARG AXONHUB_BRANCH=main
 RUN --mount=type=cache,target=/root/.cache/git \
-    git clone --depth 1 --branch ${AXONHUB_BRANCH} ${AXONHUB_REPO} /axonhub
+    for i in 1 2 3; do \
+        git clone --depth 1 --branch ${AXONHUB_BRANCH} ${AXONHUB_REPO} /axonhub && break || \
+        echo "axonhub 克隆重试 ($i/3)..." && rm -rf /axonhub && sleep 3; \
+    done
 
 WORKDIR /app
 
@@ -25,9 +31,12 @@ ARG GIT_REPO=https://github.com/sdjeny/myoctopus.git
 ARG GIT_BRANCH=main
 ARG GO_MOD_PATH=.
 
-# 克隆仓库 - 使用 BuildKit 缓存 git 仓库
+# 克隆仓库 - 使用 BuildKit 缓存 git 仓库（带重试）
 RUN --mount=type=cache,target=/root/.cache/git \
-    git clone --depth 1 --branch ${GIT_BRANCH} ${GIT_REPO} /tmp/repo && \
+    for i in 1 2 3; do \
+        git clone --depth 1 --branch ${GIT_BRANCH} ${GIT_REPO} /tmp/repo && break || \
+        echo "克隆重试 ($i/3)..." && rm -rf /tmp/repo && sleep 3; \
+    done && \
     cp -r /tmp/repo/. /app/ && \
     rm -rf /tmp/repo
 
