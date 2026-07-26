@@ -53,6 +53,9 @@ ENV GOMODCACHE=/go/pkg/mod
 ENV GOCACHE=/root/.cache/go-build
 # 配置 Go 模块国内代理（加速 go mod download）
 ENV GOPROXY=https://goproxy.cn,direct
+# 限制编译并行度，降低内存消耗（1-2GB ARM 设备必需）
+ENV GOMAXPROCS=1
+ENV GOFLAGS="-p=1 -trimpath"
 
 # 调试：确认 axonhub/llm 存在
 RUN ls -la /axonhub/llm/ && cat /axonhub/llm/go.mod
@@ -65,7 +68,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # 编译 - 自适应架构（通过 TARGETARCH 自动检测）
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -o /app/myoctopus ${GO_MOD_PATH}
+    CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} \
+    go build -p 1 -trimpath -o /app/myoctopus ${GO_MOD_PATH}
 
 # ===========================================
 # Stage 2: Runner - 极简运行时镜像
