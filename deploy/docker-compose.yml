@@ -11,7 +11,8 @@ services:
         GO_MOD_PATH: .
         AXONHUB_REPO: https://github.com/looplj/axonhub.git
         AXONHUB_BRANCH: unstable
-              GOMAXPROCS: "2"
+        GOMAXPROCS: "2"
+        NPM_MIRROR: https://registry.npmmirror.com
     image: myoctopus:latest
     container_name: myoctopus
     restart: unless-stopped

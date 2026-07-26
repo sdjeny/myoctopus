@@ -7,7 +7,7 @@ set -euo pipefail
 
 # 配置区域（可通过环境变量覆盖）
 REPO="${REPO:-https://github.com/sdjeny/myoctopus.git}"
-BRANCH="${BRANCH:-main}"
+BRANCH="${BRANCH:-dev}"
 APP_NAME="${APP_NAME:-myoctopus}"
 IMAGE_NAME="${IMAGE_NAME:-${APP_NAME}:latest}"
 CONTAINER_NAME="${CONTAINER_NAME:-${APP_NAME}}"
@@ -102,17 +102,26 @@ version: '3.8'
 
 services:
   ${APP_NAME}:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        GIT_REPO: ${REPO}
+        GIT_BRANCH: ${BRANCH}
+        GO_MOD_PATH: .
+        AXONHUB_REPO: https://github.com/looplj/axonhub.git
+        AXONHUB_BRANCH: unstable
+        NPM_MIRROR: https://registry.npmmirror.com
+        GOMAXPROCS: "2"
     image: ${IMAGE_NAME}
     container_name: ${CONTAINER_NAME}
     restart: unless-stopped
     ports:
       - "${PORT}:8080"
-    environment:
-      - GIT_REPO=${REPO}
-      - GIT_BRANCH=${BRANCH}
-      - GO_MOD_PATH=.
     networks:
       - ${APP_NAME}-net
+    mem_limit: 1g
+    memswap_limit: 1g
 
 networks:
   ${APP_NAME}-net:
@@ -129,6 +138,10 @@ build_image() {
         --build-arg GIT_REPO="${REPO}" \
         --build-arg GIT_BRANCH="${BRANCH}" \
         --build-arg GO_MOD_PATH=. \
+        --build-arg AXONHUB_REPO="https://github.com/looplj/axonhub.git" \
+        --build-arg AXONHUB_BRANCH="unstable" \
+        --build-arg NPM_MIRROR="https://registry.npmmirror.com" \
+        --build-arg GOMAXPROCS="2" \
         -t "${IMAGE_NAME}" \
         -f Dockerfile .
     log_ok "镜像构建完成"

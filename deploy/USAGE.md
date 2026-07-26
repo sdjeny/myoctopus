@@ -4,7 +4,7 @@
 
 ```
 deploy/
-├── Dockerfile          # 单文件多阶段构建（支持 BuildKit 缓存）
+├── Dockerfile          # 三阶段构建：前端 + 后端 + 运行时（支持 BuildKit 缓存）
 ├── docker-compose.yml  # 运行时编排（引用构建好的镜像）
 ├── deploy.sh           # Linux 一键部署脚本
 ├── deploy.ps1          # Windows 一键部署脚本
@@ -111,6 +111,7 @@ docker compose up -d
 | `AXONHUB_REPO` | `https://github.com/looplj/axonhub.git` | axonhub 依赖仓库 |
 | `AXONHUB_BRANCH` | `unstable` | axonhub 分支名 |
 | `GOMAXPROCS` | `2` | 编译并行度（低内存设备设为 1） |
+| `NPM_MIRROR` | `https://registry.npmmirror.com` | npm 国内镜像源 |
 
 ### 端口映射
 
@@ -157,30 +158,131 @@ rm -rf /opt/myoctopus
 ## 七、架构说明
 
 ```
-Dockerfile 多阶段构建:
-┌──────────────────────────────────────────────────┐
-│  Stage 1: Builder (golang:1.26-alpine)          │
-│                                                  │
-│  git clone → go mod download → go build          │
-│  (使用 BuildKit 缓存: git/mod/build 的缓存卷)     │
-│  (自动克隆 axonhub/llm 依赖)                     │
-│  (自适应 ARM/x86 架构)                           │
-└───────────────────────┬──────────────────────────┘
-                        │ COPY --from=builder
-                        ▼
-┌──────────────────────────────────────────────────┐
-│  Stage 2: Runner (alpine:3.20)                  │
-│                                                  │
-│  仅包含编译好的二进制文件 (~5MB)                  │
-│  EXPOSE 8080, ENTRYPOINT ["/app/myoctopus", "start"] │
-└──────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│  Stage 1: Frontend Builder (node:22-alpine)                    │
+│  └─ npm ci → npm run build → 生成 web/out (Next.js 静态导出)   │
+└─────────────────────────────┬───────────────────────────────────┘
+                              │ COPY --from=frontend-builder /web/out → static/out
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  Stage 2: Backend Builder (golang:1.26-alpine)                 │
+│  ├─ git clone axonhub → /axonhub                               │
+│  ├─ git clone myoctopus → /app                                 │
+│  ├─ COPY static/out (前端静态文件嵌入二进制)                    │
+│  ├─ go mod download (缓存)                                     │
+│  └─ go build -o myoctopus (CGO_ENABLED=0, 多架构自适应)         │
+└─────────────────────────────┬───────────────────────────────────┘
+                              │ COPY --from=backend-builder /app/myoctopus
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  Stage 3: Runner (alpine:3.20, ~5MB)                           │
+│  └─ 仅包含编译好的二进制 + CA 证书 + 时区数据                   │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-> **提示：** 首次构建较慢（下载 go 镜像 + 克隆代码 + 下载依赖 + 编译）。后续构建利用 BuildKit 缓存，只重新编译变更的代码，通常几秒到几十秒完成。
+> **关键点：**
+> - 三阶段构建：前端（Node）单独构建，避免 Go 镜像装 Node.js
+> - `static/out` 嵌入二进制（`//go:embed all:out`），运行时无需额外文件
+> - BuildKit 缓存：`npm ci`、`go mod download`、`go build` 均缓存，二次构建极快
+> - 国内镜像源：`docker.1ms.run`、`npmmirror.com`、`goproxy.cn`、`mirrors.aliyun.com`
 
 ---
 
-## 八、常见问题
+## 八、前端开发与调试
+
+### Dockerfile 中前端构建流程
+
+```dockerfile
+# Stage 1: Frontend Builder
+FROM node:22-alpine AS frontend-builder
+ARG NPM_MIRROR=https://npmmirror.com/mirrors/node
+RUN npm config set registry ${NPM_MIRROR}
+WORKDIR /web
+RUN git config --global http.sslVerify false && \
+    for i in 1 2 3; do \
+        git clone --depth 1 --branch ${GIT_BRANCH} ${GIT_REPO} /tmp/repo && \
+        cp -r /tmp/repo/web /web/ && \
+        cp -r /tmp/repo/go.mod /tmp/repo/go.sum /web/ 2>/dev/null; \
+        break || sleep 5; \
+    done && cd /web && npm ci && npm run build
+```
+
+> **说明：** 前端在 `node:22` 镜像中独立构建，`npm run build` 生成 Next.js 静态文件 → `static/out` → 被 Go `//go:embed all:out` 嵌入二进制。
+
+### 本地前端开发调试
+
+开发时建议**直接在宿主机运行**，不要用 Docker（避免每次改代码都重新构建镜像）。
+
+#### 1. 安装依赖
+
+```bash
+# Node.js 22+ (推荐 nvm)
+nvm install 22
+nvm use 22
+
+# 前端依赖
+cd web && npm install
+```
+
+#### 2. 启动开发服务器
+
+```bash
+npm run dev
+# 访问 http://localhost:3000
+```
+
+#### 3. 前后端联调
+
+前端开发服务器默认代理 API 请求到后端，如果需要修改代理目标，编辑 `web/next.config.mjs`：
+
+```js
+async rewrites() {
+  return [
+    {
+      source: '/api/:path*',
+      destination: 'http://localhost:8080/api/:path*',
+    },
+  ];
+}
+```
+
+#### 4. 构建静态文件（验证嵌入）
+
+```bash
+npm run build          # 生成 out/ 目录
+ls -la out/            # 确认静态文件已生成
+```
+
+### Docker 构建前端的常见问题
+
+#### Q: `npm ci` 超时或慢？
+
+```bash
+# 使用国内镜像（docker-compose.yml 已配置）
+docker compose build --build-arg NPM_MIRROR=https://registry.npmmirror.com
+```
+
+#### Q: `npm run build` 报错 `out/` 目录不存在？
+
+```bash
+# Dockerfile 中已自动创建 static/out/.gitkeep
+# 如果仍报错，检查 web/next.config.mjs 中 output 是否为 'export'
+```
+
+#### Q: `next.config.mjs` 中 `output: 'export'` 是什么？
+
+```js
+// web/next.config.mjs
+const nextConfig = {
+  output: 'export',  // ← 关键：生成纯静态文件，否则 Docker 中无法构建
+};
+```
+
+> **重要：** `output: 'export'` 必须添加，否则 `npm run build` 不会生成静态文件，Go `//go:embed all:out` 会因目录为空而失败。
+
+---
+
+## 十、常见问题
 
 ### Q: `DOCKER_BUILDKIT=1` 是什么？
 
@@ -211,7 +313,7 @@ docker info | grep BuildKit
 
 ---
 
-## 九、低内存设备优化（ARM / 1-2GB RAM）
+## 十一、低内存设备优化（ARM / 1-2GB RAM）
 
 Go 编译在低内存设备上容易 OOM，已在 Dockerfile 内置优化：
 

@@ -12,7 +12,7 @@
 
 param(
     [string]$Repo = "https://github.com/sdjeny/myoctopus.git",
-    [string]$Branch = "main",
+    [string]$Branch = "dev",
     [string]$AppName = "myoctopus",
     [string]$ImageName = "myoctopus:latest",
     [string]$ContainerName = "myoctopus",
@@ -84,17 +84,26 @@ version: '3.8'
 
 services:
   $AppName:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        GIT_REPO: $Repo
+        GIT_BRANCH: $Branch
+        GO_MOD_PATH: .
+        AXONHUB_REPO: https://github.com/looplj/axonhub.git
+        AXONHUB_BRANCH: unstable
+        NPM_MIRROR: https://registry.npmmirror.com
+        GOMAXPROCS: "2"
     image: $ImageName
     container_name: $ContainerName
     restart: unless-stopped
     ports:
       - "$Port:8080"
-    environment:
-      - GIT_REPO=$Repo
-      - GIT_BRANCH=$Branch
-      - GO_MOD_PATH=.
     networks:
       - ${AppName}-net
+    mem_limit: 1g
+    memswap_limit: 1g
 
 networks:
   ${AppName}-net:
@@ -113,6 +122,10 @@ function Build-Image {
         --build-arg GIT_REPO="$Repo" `
         --build-arg GIT_BRANCH="$Branch" `
         --build-arg GO_MOD_PATH=. `
+        --build-arg AXONHUB_REPO="https://github.com/looplj/axonhub.git" `
+        --build-arg AXONHUB_BRANCH="unstable" `
+        --build-arg NPM_MIRROR="https://registry.npmmirror.com" `
+        --build-arg GOMAXPROCS="2" `
         -t $ImageName `
         -f Dockerfile .
     Log-Ok "镜像构建完成"
