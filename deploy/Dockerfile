@@ -4,7 +4,7 @@
 # ===========================================
 # Stage 1: Builder - 克隆、编译（带缓存）
 # ===========================================
-FROM golang:1.23-alpine AS builder
+FROM docker.1ms.run/golang:1.23-alpine AS builder
 
 # 配置国内 apk 源（阿里云镜像，解决国内拉取慢/超时问题）
 RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories
@@ -28,6 +28,8 @@ RUN --mount=type=cache,target=/root/.cache/git \
 # Go 模块缓存
 ENV GOMODCACHE=/go/pkg/mod
 ENV GOCACHE=/root/.cache/go-build
+# 配置 Go 模块国内代理（加速 go mod download）
+ENV GOPROXY=https://goproxy.cn,direct
 
 # 下载依赖 - 缓存 go mod download
 RUN --mount=type=cache,target=/go/pkg/mod \
@@ -42,7 +44,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # ===========================================
 # Stage 2: Runner - 极简运行时镜像
 # ===========================================
-FROM alpine:3.20 AS runner
+FROM docker.1ms.run/alpine:3.20 AS runner
 
 # 配置国内 apk 源（阿里云镜像，解决国内拉取慢/超时问题）
 RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories

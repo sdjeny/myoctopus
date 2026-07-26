@@ -2,15 +2,18 @@ version: '3.8'
 
 services:
   myoctopus:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        GIT_REPO: https://github.com/sdjeny/myoctopus.git
+        GIT_BRANCH: main
+        GO_MOD_PATH: .
     image: myoctopus:latest
     container_name: myoctopus
     restart: unless-stopped
     ports:
       - "8080:8080"
-    environment:
-      - GIT_REPO=https://github.com/sdjeny/myoctopus.git
-      - GIT_BRANCH=main
-      - GO_MOD_PATH=.
     networks:
       - myoctopus-net
 
