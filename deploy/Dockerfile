@@ -10,8 +10,9 @@ FROM docker.1ms.run/node:22-alpine AS frontend-builder
 ARG NPM_MIRROR=https://registry.npmmirror.com
 RUN npm config set registry ${NPM_MIRROR}
 
-# 配置 git 跳过 SSL 验证（国内网络对 GitHub HTTPS 不稳定）
-RUN apk add --no-cache git && \
+# 配置国内 apk 源 + git 跳过 SSL 验证
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
+    apk add --no-cache git && \
     git config --global http.sslVerify false
 
 # 克隆仓库获取前端源码（带重试）
