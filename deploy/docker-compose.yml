@@ -7,10 +7,10 @@ services:
       dockerfile: Dockerfile
       args:
         GIT_REPO: https://github.com/sdjeny/myoctopus.git
-        GIT_BRANCH: main
+        GIT_BRANCH: dev
         GO_MOD_PATH: .
         AXONHUB_REPO: https://github.com/looplj/axonhub.git
-        AXONHUB_BRANCH: main
+        AXONHUB_BRANCH: unstable
     image: myoctopus:latest
     container_name: myoctopus
     restart: unless-stopped
