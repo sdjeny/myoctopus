@@ -35,6 +35,8 @@ ARG GIT_BRANCH=main
 ARG GO_MOD_PATH=.
 # TARGETARCH: Docker BuildKit 自动注入（amd64/arm64/arm/v7 等）
 ARG TARGETARCH
+# GOMAXPROCS: 限制编译并行度，默认 1（低内存设备），多核机器可设 2/3
+ARG GOMAXPROCS=1
 
 # 克隆仓库 - 使用 BuildKit 缓存 git 仓库（带重试）
 RUN --mount=type=cache,target=/root/.cache/git \
@@ -53,8 +55,8 @@ ENV GOMODCACHE=/go/pkg/mod
 ENV GOCACHE=/root/.cache/go-build
 # 配置 Go 模块国内代理（加速 go mod download）
 ENV GOPROXY=https://goproxy.cn,direct
-# 限制编译并行度，降低内存消耗（低内存设备必需）
-ENV GOMAXPROCS=1
+# 限制编译并行度，降低内存消耗（低内存设备必需），多核机器可通过 --build-arg GOMAXPROCS=2 调大
+ENV GOMAXPROCS=${GOMAXPROCS}
 ENV GOFLAGS="-p=1 -trimpath"
 
 # 调试：确认 axonhub/llm 存在
