@@ -27,8 +27,8 @@ RUN --mount=type=cache,target=/root/.cache/git \
     cp -r /tmp/repo/web/* ./ && \
     rm -rf /tmp/repo
 
-# 安装依赖并构建（利用缓存：先复制 package.json）
-RUN npm ci && npm run build
+# 安装依赖并构建
+RUN npm install && npm run build
 
 # ===========================================
 # Stage 2: Backend Builder - 克隆、编译 Go 后端
