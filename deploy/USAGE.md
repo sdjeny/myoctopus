@@ -171,3 +171,34 @@ Dockerfile 多阶段构建:
 ```
 
 > **提示：** 首次构建较慢（下载 go 镜像 + 克隆代码 + 下载依赖 + 编译）。后续构建利用 BuildKit 缓存，只重新编译变更的代码，通常几秒到几十秒完成。
+
+---
+
+## 八、常见问题
+
+### Q: `DOCKER_BUILDKIT=1` 是什么？
+
+`DOCKER_BUILDKIT=1` 是临时环境变量，用于启用 **BuildKit** 构建引擎。
+
+- **BuildKit** 是 Docker 的新一代构建后端，相比旧版构建器，**缓存更快、支持并发、构建速度提升 2~5 倍**
+- 本 Dockerfile 的 `--mount=type=cache` 特性依赖 BuildKit
+- 现代 Docker（v23.0+）默认已启用 BuildKit，所以 **`DOCKER_BUILDKIT=1` 不加也有效**
+
+**等效写法对比：**
+
+| 带 BuildKit 前缀 | 等效命令（现代 Docker） |
+|:---|:---|
+| `DOCKER_BUILDKIT=1 docker compose build` | `docker compose build` |
+| `DOCKER_BUILDKIT=1 docker compose build --no-cache` | `docker compose build --no-cache` |
+
+如果 `DOCKER_BUILDKIT=1 docker compose build` 报错（如 Shell 不支持），直接去掉前缀：
+```bash
+docker compose build
+```
+
+### Q: 如何查看 Docker 是否已启用 BuildKit？
+
+```bash
+docker info | grep BuildKit
+# 输出: BuildKit: true  表示已启用
+```
