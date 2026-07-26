@@ -30,6 +30,8 @@ WORKDIR /app
 ARG GIT_REPO=https://github.com/sdjeny/myoctopus.git
 ARG GIT_BRANCH=main
 ARG GO_MOD_PATH=.
+# TARGETARCH: Docker BuildKit 自动注入（amd64/arm64/arm/v7 等）
+ARG TARGETARCH
 
 # 克隆仓库 - 使用 BuildKit 缓存 git 仓库（带重试）
 RUN --mount=type=cache,target=/root/.cache/git \
@@ -39,6 +41,9 @@ RUN --mount=type=cache,target=/root/.cache/git \
     done && \
     cp -r /tmp/repo/. /app/ && \
     rm -rf /tmp/repo
+
+# 确保 static/out 目录存在（go:embed all:out 需要至少一个文件）
+RUN mkdir -p /app/static/out && touch /app/static/out/.gitkeep
 
 # Go 模块缓存
 ENV GOMODCACHE=/go/pkg/mod
@@ -51,10 +56,10 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     go mod download
 
-# 编译 - 缓存构建产物
+# 编译 - 自适应架构（通过 TARGETARCH 自动检测）
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /app/myoctopus ${GO_MOD_PATH}
+    CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -o /app/myoctopus ${GO_MOD_PATH}
 
 # ===========================================
 # Stage 2: Runner - 极简运行时镜像
