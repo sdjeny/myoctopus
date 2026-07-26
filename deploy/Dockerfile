@@ -6,6 +6,9 @@
 # ===========================================
 FROM golang:1.23-alpine AS builder
 
+# 配置国内 apk 源（阿里云镜像，解决国内拉取慢/超时问题）
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories
+
 # 安装 git、make、gcc
 RUN apk add --no-cache git make gcc musl-dev
 
@@ -40,6 +43,9 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # Stage 2: Runner - 极简运行时镜像
 # ===========================================
 FROM alpine:3.20 AS runner
+
+# 配置国内 apk 源（阿里云镜像，解决国内拉取慢/超时问题）
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories
 
 RUN apk add --no-cache ca-certificates tzdata
 
