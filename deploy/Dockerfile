@@ -36,7 +36,7 @@ ARG GO_MOD_PATH=.
 # TARGETARCH: Docker BuildKit 自动注入（amd64/arm64/arm/v7 等）
 ARG TARGETARCH
 # GOMAXPROCS: 限制编译并行度，默认 1（低内存设备），多核机器可设 2/3
-ARG GOMAXPROCS=1
+ARG GOMAXPROCS=2
 
 # 克隆仓库 - 使用 BuildKit 缓存 git 仓库（带重试）
 RUN --mount=type=cache,target=/root/.cache/git \
