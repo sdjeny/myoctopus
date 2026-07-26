@@ -18,11 +18,14 @@ RUN git config --global http.sslVerify false
 # 克隆 axonhub 到 /axonhub（go.mod replace 指令依赖 ../axonhub/llm，带重试）
 ARG AXONHUB_REPO=https://github.com/looplj/axonhub.git
 ARG AXONHUB_BRANCH=main
-RUN --mount=type=cache,target=/root/.cache/git \
+RUN rm -rf /axonhub && \
     for i in 1 2 3; do \
         git clone --depth 1 --branch ${AXONHUB_BRANCH} ${AXONHUB_REPO} /axonhub && break || \
         echo "axonhub 克隆重试 ($i/3)..." && rm -rf /axonhub && sleep 3; \
-    done
+    done && \
+    echo "=== axonhub 目录结构 ===" && \
+    ls -la /axonhub/ && \
+    ls -la /axonhub/llm/ 2>/dev/null || echo "llm/ 子目录不存在，检查分支"
 
 WORKDIR /app
 
@@ -50,6 +53,9 @@ ENV GOMODCACHE=/go/pkg/mod
 ENV GOCACHE=/root/.cache/go-build
 # 配置 Go 模块国内代理（加速 go mod download）
 ENV GOPROXY=https://goproxy.cn,direct
+
+# 调试：确认 axonhub/llm 存在
+RUN ls -la /axonhub/llm/ && cat /axonhub/llm/go.mod
 
 # 下载依赖 - 缓存 go mod download
 RUN --mount=type=cache,target=/go/pkg/mod \
